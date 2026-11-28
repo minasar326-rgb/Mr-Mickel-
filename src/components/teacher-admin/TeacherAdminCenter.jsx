@@ -2369,7 +2369,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                             border: '1.5px solid rgba(31, 77, 58, 0.25)',
                             borderRadius: '12px',
                             padding: '1rem 1.25rem',
-                            display: 'flex',
+                            display: examAddMode === 'ai' ? 'none' : 'flex',
                             flexDirection: 'column',
                             gap: '0.75rem'
                           }}>
@@ -2422,7 +2422,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                       })()}
 
                       {/* Questions List */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                      <div style={{ display: examAddMode === 'ai' ? 'none' : 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                         {bldExamQuestions.length === 0 ? (
                           <div style={{
                             padding: '2.5rem',
@@ -2803,6 +2803,12 @@ export default function TeacherAdminCenter({ onNavigate }) {
                         )}
                       </div>
 
+                      {examAddMode === 'ai' && bldExamQuestions.length > 0 && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '10px 14px', borderRadius: '10px', background: 'rgba(31, 77, 58, 0.06)', border: '1px solid rgba(31, 77, 58, 0.2)', fontWeight: 700, fontSize: '0.9rem' }}>
+                          <span>📋 عدد الأسئلة المضافة: {bldExamQuestions.length}</span>
+                          <button type="button" className="btn btn-secondary" onClick={() => setExamAddMode('manual')}>✍️ عرض وتعديل الأسئلة</button>
+                        </div>
+                      )}
                       <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
                       {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
                       {examAddMode === 'manual' && (
@@ -7792,7 +7798,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                     border: '1.5px solid rgba(31, 77, 58, 0.25)',
                     borderRadius: '12px',
                     padding: '1rem 1.25rem',
-                    display: 'flex',
+                    display: examAddMode === 'ai' ? 'none' : 'flex',
                     flexDirection: 'column',
                     gap: '0.75rem'
                   }}>
@@ -7845,7 +7851,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
               })()}
 
               {/* Questions List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              <div style={{ display: examAddMode === 'ai' ? 'none' : 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                 {bldExamQuestions.map((q, qIdx) => (
                   <div
                     key={q.id || qIdx}
@@ -8211,6 +8217,12 @@ export default function TeacherAdminCenter({ onNavigate }) {
                 ))}
               </div>
 
+              {examAddMode === 'ai' && bldExamQuestions.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', padding: '10px 14px', borderRadius: '10px', background: 'rgba(31, 77, 58, 0.06)', border: '1px solid rgba(31, 77, 58, 0.2)', fontWeight: 700, fontSize: '0.9rem' }}>
+                  <span>📋 عدد الأسئلة المضافة: {bldExamQuestions.length}</span>
+                  <button type="button" className="btn btn-secondary" onClick={() => setExamAddMode('manual')}>✍️ عرض وتعديل الأسئلة</button>
+                </div>
+              )}
               <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
               {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
               {examAddMode === 'manual' && (

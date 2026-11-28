@@ -3,6 +3,7 @@ import { useTeacher } from '../../context/TeacherContext';
 import { useToast } from '../../context/ToastContext';
 import CertificateModal from '../student/CertificateModal';
 import EnglishExamModal from '../student/EnglishExamModal';
+import AIExamImport from './AIExamImport';
 import { 
   Upload, Key, Users, BookOpen, Video, FileText, CheckCircle2, 
   Send, MessageCircle, Plus, Copy, Sparkles, Bell, Trophy, Shield, 
@@ -914,6 +915,11 @@ export default function TeacherAdminCenter({ onNavigate }) {
     };
     // Append to bottom of questions list
     setBldExamQuestions(prev => [...prev, newQ]);
+  };
+
+  const handleAIImportQuestions = (qs) => {
+    setBldExamQuestions(prev => [...prev, ...qs]);
+    setBldExamIsDraft(true); // AI-imported exams always stay a draft until the teacher reviews and publishes
   };
 
   const handleMoveQuestion = (idx, direction) => {
@@ -2796,6 +2802,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                         )}
                       </div>
 
+                      <AIExamImport onImport={handleAIImportQuestions} />
                       {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
                       <div style={{
                         display: 'flex',
@@ -8201,6 +8208,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                 ))}
               </div>
 
+              <AIExamImport onImport={handleAIImportQuestions} />
               {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
               <div style={{
                 display: 'flex',

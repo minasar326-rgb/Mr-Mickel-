@@ -31,7 +31,7 @@ const DANGEROUS_EXTENSIONS = new Set([
 // Allowed MIME / categories
 export const ALLOWED_FILE_TYPES = {
   video: {
-    maxSizeMB: 2048, // 2GB
+    maxSizeMB: Infinity, // no client-side cap (server still enforces its own per-file limit)
     extensions: ['mp4', 'webm', 'mov', 'mkv', 'm4v'],
     checkMagic: (bytes) => {
       // MP4: offset 4 contains 'ftyp' (0x66, 0x74, 0x79, 0x70)

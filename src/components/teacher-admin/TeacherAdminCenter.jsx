@@ -2804,8 +2804,8 @@ export default function TeacherAdminCenter({ onNavigate }) {
                       </div>
 
                       <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
-                      {examAddMode === 'manual' && (
                       {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
+                      {examAddMode === 'manual' && (
                       <div style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -8212,8 +8212,8 @@ export default function TeacherAdminCenter({ onNavigate }) {
               </div>
 
               <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
-              {examAddMode === 'manual' && (
               {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
+              {examAddMode === 'manual' && (
               <div style={{
                 display: 'flex',
                 flexDirection: 'column',

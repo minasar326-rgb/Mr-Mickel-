@@ -41,3 +41,9 @@ android/.gradle
 android/app/build
 .gradle
 local.properties
+
+# Private data: never commit
+backups/
+d1/seed-codes.sql
+*.keystore
+.env*

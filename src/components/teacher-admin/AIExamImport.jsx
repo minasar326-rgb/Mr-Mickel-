@@ -8,7 +8,6 @@ import React, { useState, useRef } from 'react';
  */
 
 const KEY_STORAGE = 'mm_ai_import_gemini_key';
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'];
 const TF_OPTIONS = ['صحيح (True)', 'خطأ (False)'];
 
 const PROMPT = `You are extracting an exam from a paper exam (English-teaching exam; content may be English, Arabic, or both).
@@ -16,7 +15,8 @@ Return ONLY JSON: {"questions":[...]}.
 Rules (accuracy is critical, this is a real exam):
 - Copy question text and options EXACTLY as written, same language, same spelling and punctuation. Never fix, translate, rephrase or invent anything.
 - Keep the original order of the questions.
-- If a reading passage or shared instruction applies to several questions, put it in "passage" for each of those questions.
+- Do not include the question number ("1)", "Q2.") at the start of "question"; keep the number only if it is part of a sentence.
+- If the exam has a reading passage (or a shared text/instruction block) that questions depend on, copy it in full into "passage" for EVERY question that belongs to it, even when the question itself does not mention the passage. Questions with no passage get "".
 - Question "type" is one of: "mcq" (one correct option), "multi" (several correct options), "tf" (true/false), "short_answer" (fill in the blank / complete / one word or phrase), "essay" (written/free answer).
 - "options": the answer choices in order, WITHOUT the leading letters/numbers like "a)" or "1.". Empty array for short_answer and essay. For tf use [].
 - "correct": ONLY if the paper itself marks the right answer (ticked, circled, answer key). For mcq give the 0-based option index, for multi an array of 0-based indexes, for tf true or false, for short_answer the answer text. If the paper does not show the answer, use null. Do NOT guess or solve the question.
@@ -60,32 +60,63 @@ async function prepareImage(file) {
   } finally { URL.revokeObjectURL(bmpUrl); }
 }
 
+async function pickGeminiModels(key) {
+  const fallback = ['gemini-flash-latest', 'gemini-2.5-flash'];
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 400 || res.status === 403) {
+      throw new Error('مفتاح Gemini غير صحيح');
+    }
+    const names = (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace('models/', ''))
+      .filter(n => /^gemini-[\d.]+-flash$/.test(n))
+      .sort((x, y) => parseFloat(y.split('-')[1]) - parseFloat(x.split('-')[1]));
+    const avail = new Set((data.models || []).map(m => m.name.replace('models/', '')));
+    const preferred = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(n => avail.has(n));
+    return [...new Set([...preferred, ...names, ...fallback])].slice(0, 6);
+  } catch (e) {
+    if (/مفتاح/.test(e.message)) throw e;
+    return fallback;
+  }
+}
+
 async function callGemini(key, parts) {
+  const models = await pickGeminiModels(key);
   let lastErr = null;
-  for (const model of GEMINI_MODELS) {
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: { temperature: 0, responseMimeType: 'application/json' }
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 429) throw new Error('وصلت للحد المجاني لجوجل حاليا، استنى دقيقة وجرب تاني');
-      if (res.status === 400 || res.status === 403) {
-        const m = data?.error?.message || '';
-        if (/API key/i.test(m)) throw new Error('مفتاح Gemini غير صحيح');
-        lastErr = new Error(m || 'طلب مرفوض');
-        continue;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 40000);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          signal: ctl.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+          })
+        });
+        clearTimeout(timer);
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) { lastErr = new Error('وصلت للحد المجاني لجوجل حاليا، استنى دقيقة وجرب تاني'); break; }
+        if (res.status === 503) { lastErr = new Error('سيرفر جوجل مشغول، جرب تاني بعد شوية'); await new Promise(r => setTimeout(r, 1500)); continue; }
+        if (res.status === 400 || res.status === 403) {
+          const m = data?.error?.message || '';
+          if (/API key/i.test(m)) throw new Error('مفتاح Gemini غير صحيح');
+          lastErr = new Error(m || 'طلب مرفوض');
+          break;
+        }
+        if (!res.ok) { lastErr = new Error(data?.error?.message || `خطأ ${res.status}`); break; }
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+        return extractJson(text);
+      } catch (e) {
+        if (/مفتاح/.test(e.message)) throw e;
+        lastErr = e;
+        break;
       }
-      if (!res.ok) { lastErr = new Error(data?.error?.message || `خطأ ${res.status}`); continue; }
-      const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
-      return extractJson(text);
-    } catch (e) {
-      if (/مفتاح|الحد المجاني/.test(e.message)) throw e;
-      lastErr = e;
     }
   }
   throw lastErr || new Error('تعذر الاتصال بـ Gemini');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
@@ -26,7 +26,7 @@ import ComprehensiveExamsPage from './components/student/ComprehensiveExamsPage'
 import ComprehensiveExamsSection from './components/student/ComprehensiveExamsSection';
 
 // Teacher Management Component
-import TeacherAdminCenter from './components/teacher-admin/TeacherAdminCenter';
+const TeacherAdminCenter = lazy(() => import('./components/teacher-admin/TeacherAdminCenter')); // loaded only when the teacher panel opens (keeps student pages light)
 import { verifyAdminSession } from './services/authSecurity';
 
 // Security Shield & Anti-Piracy Suite
@@ -273,9 +273,11 @@ function AppContent() {
         )}
 
         {currentPage === 'teacher-admin' && (
-          <TeacherAdminCenter
-            onNavigate={handleNavigate}
-          />
+          <Suspense fallback={<div style={{ padding: '3rem', textAlign: 'center' }}>جاري تحميل لوحة المستر...</div>}>
+            <TeacherAdminCenter
+              onNavigate={handleNavigate}
+            />
+          </Suspense>
         )}
 
         {currentPage === 'achievers' && (

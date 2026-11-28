@@ -917,6 +917,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
     setBldExamQuestions(prev => [...prev, newQ]);
   };
 
+  const [examAddMode, setExamAddMode] = useState('manual'); // view choice only: 'manual' | 'ai'
   const handleAIImportQuestions = (qs) => {
     setBldExamQuestions(prev => [...prev, ...qs]);
     setBldExamIsDraft(true); // AI-imported exams always stay a draft until the teacher reviews and publishes
@@ -2802,7 +2803,8 @@ export default function TeacherAdminCenter({ onNavigate }) {
                         )}
                       </div>
 
-                      <AIExamImport onImport={handleAIImportQuestions} />
+                      <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
+                      {examAddMode === 'manual' && (
                       {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
                       <div style={{
                         display: 'flex',
@@ -2870,6 +2872,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                           </button>
                         </div>
                       </div>
+                      )}
 
                       {/* Preview Exam Button */}
                       {bldExamQuestions.length > 0 && (
@@ -8208,7 +8211,8 @@ export default function TeacherAdminCenter({ onNavigate }) {
                 ))}
               </div>
 
-              <AIExamImport onImport={handleAIImportQuestions} />
+              <AIExamImport onImport={handleAIImportQuestions} mode={examAddMode} onModeChange={setExamAddMode} />
+              {examAddMode === 'manual' && (
               {/* Add Question Toolbar (Positioned at the BOTTOM of the questions list) */}
               <div style={{
                 display: 'flex',
@@ -8276,6 +8280,7 @@ export default function TeacherAdminCenter({ onNavigate }) {
                   </button>
                 </div>
               </div>
+              )}
 
               {/* Bottom Actions Bar */}
               <div style={{ display: 'flex', gap: '10px', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>

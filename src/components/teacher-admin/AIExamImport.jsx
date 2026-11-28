@@ -250,8 +250,9 @@ function toBuilderQuestion(q) {
 
 const box = { background: 'var(--bg-subtle)', padding: '1.25rem', borderRadius: '12px', border: '2px dashed var(--accent-500, #8b5cf6)', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' };
 
-export default function AIExamImport({ onImport }) {
-  const [open, setOpen] = useState(false);
+export default function AIExamImport({ onImport, mode: addMode = 'manual', onModeChange }) {
+  const open = addMode === 'ai';
+  const setOpen = (v) => onModeChange && onModeChange(v ? 'ai' : 'manual');
   const [mode, setMode] = useState('text');
   const [text, setText] = useState('');
   const [images, setImages] = useState([]); // {file, preview, base64, mime, dataUrl}
@@ -316,24 +317,29 @@ export default function AIExamImport({ onImport }) {
   const confirm = () => {
     const ready = items.map(toBuilderQuestion);
     onImport(ready);
-    setItems(null); setText(''); setImages([]); setOcrText(''); setOpen(false);
+    setItems(null); setText(''); setImages([]); setOcrText('');
   };
 
-  if (!open) {
-    return (
-      <div style={{ marginTop: '0.5rem' }}>
-        <button type="button" data-testid="ai-import-open" className="btn btn-primary btn-sm" style={{ gap: '6px', fontWeight: 800 }} onClick={() => setOpen(true)}>
-          <span>✨ استيراد الامتحان بالذكاء الاصطناعي (صورة أو نص)</span>
-        </button>
-      </div>
-    );
-  }
+  const switchBar = (
+    <div data-testid="exam-add-mode" style={{ display: 'flex', gap: 6, marginTop: '0.5rem', padding: 4, background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 12, flexWrap: 'wrap' }}>
+      <button type="button" data-testid="mode-manual" className={`btn btn-sm ${!open ? 'btn-primary' : 'btn-ghost'}`} style={{ flex: 1, fontWeight: 800 }} onClick={() => setOpen(false)}>
+        ✍️ إضافة الأسئلة يدويا
+      </button>
+      <button type="button" data-testid="ai-import-open" className={`btn btn-sm ${open ? 'btn-primary' : 'btn-ghost'}`} style={{ flex: 1, fontWeight: 800 }} onClick={() => setOpen(true)}>
+        ✨ استيراد الامتحان بالذكاء الاصطناعي (صورة أو نص)
+      </button>
+    </div>
+  );
+
+  if (!open) return switchBar;
 
   return (
+    <>
+    {switchBar}
     <div style={box} data-testid="ai-import-panel" dir="rtl">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>✨ استيراد امتحان بالذكاء الاصطناعي</h4>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>إغلاق ✕</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>الرجوع للإضافة اليدوية</button>
       </div>
       <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
         الأسئلة بتتضاف كـ <b>مسودة</b> وبتراجعها وتعدلها قبل ما حاجة تظهر للطلاب. الذكاء الاصطناعي ممكن يغلط، راجع كل سؤال.
@@ -439,5 +445,6 @@ export default function AIExamImport({ onImport }) {
         </>
       )}
     </div>
+    </>
   );
 }

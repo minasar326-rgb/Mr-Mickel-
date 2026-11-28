@@ -1,4 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '../../services/firebase';
 
 /**
  * AI exam import (teacher side only).
@@ -263,7 +266,38 @@ export default function AIExamImport({ onImport, mode: addMode = 'manual', onMod
   const [ocrText, setOcrText] = useState('');
   const fileRef = useRef(null);
 
-  const saveKey = (v) => { setKey(v); try { localStorage.setItem(KEY_STORAGE, v.trim()); } catch (_) { /* ignore */ } };
+  const [keySync, setKeySync] = useState(''); // '' | 'synced' (stored on the teacher account)
+  const syncTimer = useRef(null);
+  // Teacher-only Firestore doc teacherPrivate/geminiConfig (rules: isTeacher() only). Silent no-op when not Google-logged-in as teacher.
+  useEffect(() => {
+    let off = () => {};
+    try {
+      off = onAuthStateChanged(auth, async (u) => {
+        if (!u) return;
+        try {
+          const snap = await getDoc(doc(db, 'teacherPrivate', 'geminiConfig'));
+          const remote = snap.exists() ? (snap.data().key || '') : '';
+          let local = '';
+          try { local = localStorage.getItem(KEY_STORAGE) || ''; } catch (_) { /* ignore */ }
+          if (remote && !local) { setKey(remote); try { localStorage.setItem(KEY_STORAGE, remote); } catch (_) { /* ignore */ } setKeySync('synced'); }
+          else if (remote && remote === local) setKeySync('synced');
+          else if (local && !remote) { await setDoc(doc(db, 'teacherPrivate', 'geminiConfig'), { key: local, updatedAt: serverTimestamp() }); setKeySync('synced'); }
+        } catch (_) { /* not a teacher account or rules not updated: keep using the local key box */ }
+      });
+    } catch (_) { /* ignore */ }
+    return () => { try { off(); } catch (_) { /* ignore */ } };
+  }, []);
+  const saveKey = (v) => {
+    setKey(v); setKeySync('');
+    try { localStorage.setItem(KEY_STORAGE, v.trim()); } catch (_) { /* ignore */ }
+    clearTimeout(syncTimer.current);
+    const k = v.trim();
+    if (k.length >= 20 && auth.currentUser) {
+      syncTimer.current = setTimeout(async () => {
+        try { await setDoc(doc(db, 'teacherPrivate', 'geminiConfig'), { key: k, updatedAt: serverTimestamp() }); setKeySync('synced'); } catch (_) { /* local only */ }
+      }, 1500);
+    }
+  };
 
   const onFiles = async (e) => {
     const files = Array.from(e.target.files || []).slice(0, 6);
@@ -368,8 +402,9 @@ export default function AIExamImport({ onImport, mode: addMode = 'manual', onMod
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>🔑 مفتاح Gemini المجاني (يرفع الدقة جدا، خصوصا للصور)</summary>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
               <input data-testid="ai-import-key" type="password" className="input-control" style={{ direction: 'ltr' }} value={key} onChange={e => saveKey(e.target.value)} placeholder="AIza..." autoComplete="off" />
+              {keySync === 'synced' && <div data-testid="ai-import-key-synced" style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 700 }}>✅ المفتاح محفوظ على حساب المدرس (مقفول عليه فقط)</div>}
               <span style={{ color: 'var(--text-muted)' }}>
-                من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> (مجاني من غير كارت). بيتحفظ على جهازك بس. من غير مفتاح: بيشتغل بمحلل داخل المتصفح (من غير ذكاء اصطناعي) للامتحانات المرقمة العادية، والصور بتتقرا بقارئ داخل المتصفح (أقل دقة، راجع كويس).
+                من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> (مجاني من غير كارت). بيتحفظ على جهازك، ولو داخل بحساب جوجل بتاع المدرس بيتحفظ كمان على حسابك وبيظهر تلقائي على أي جهاز تاني. من غير مفتاح: بيشتغل بمحلل داخل المتصفح (من غير ذكاء اصطناعي) للامتحانات المرقمة العادية، والصور بتتقرا بقارئ داخل المتصفح (أقل دقة، راجع كويس).
               </span>
             </div>
           </details>

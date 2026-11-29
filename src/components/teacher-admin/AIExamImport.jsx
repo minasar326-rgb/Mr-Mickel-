@@ -267,7 +267,11 @@ export default function AIExamImport({ onImport, mode: addMode = 'manual', onMod
   const fileRef = useRef(null);
 
   const [keySync, setKeySync] = useState(''); // '' | 'synced' (stored on the teacher account)
-  const syncTimer = useRef(null);
+  const [keySaved, setKeySaved] = useState(() => { try { return !!(localStorage.getItem(KEY_STORAGE) || '').trim(); } catch (_) { return false; } });
+  const [keyEditing, setKeyEditing] = useState(false);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [keySaving, setKeySaving] = useState(false);
+  const [keyMsg, setKeyMsg] = useState('');
   // Teacher-only Firestore doc teacherPrivate/geminiConfig (rules: isTeacher() only). Silent no-op when not Google-logged-in as teacher.
   useEffect(() => {
     let off = () => {};
@@ -279,24 +283,25 @@ export default function AIExamImport({ onImport, mode: addMode = 'manual', onMod
           const remote = snap.exists() ? (snap.data().key || '') : '';
           let local = '';
           try { local = localStorage.getItem(KEY_STORAGE) || ''; } catch (_) { /* ignore */ }
-          if (remote && !local) { setKey(remote); try { localStorage.setItem(KEY_STORAGE, remote); } catch (_) { /* ignore */ } setKeySync('synced'); }
-          else if (remote && remote === local) setKeySync('synced');
+          if (remote && !local) { setKey(remote); try { localStorage.setItem(KEY_STORAGE, remote); } catch (_) { /* ignore */ } setKeySync('synced'); setKeySaved(true); }
+          else if (remote && remote === local) { setKeySync('synced'); setKeySaved(true); }
           else if (local && !remote) { await setDoc(doc(db, 'teacherPrivate', 'geminiConfig'), { key: local, updatedAt: serverTimestamp() }); setKeySync('synced'); }
         } catch (_) { /* not a teacher account or rules not updated: keep using the local key box */ }
       });
     } catch (_) { /* ignore */ }
     return () => { try { off(); } catch (_) { /* ignore */ } };
   }, []);
-  const saveKey = (v) => {
-    setKey(v); setKeySync('');
-    try { localStorage.setItem(KEY_STORAGE, v.trim()); } catch (_) { /* ignore */ }
-    clearTimeout(syncTimer.current);
-    const k = v.trim();
-    if (k.length >= 20 && auth.currentUser) {
-      syncTimer.current = setTimeout(async () => {
-        try { await setDoc(doc(db, 'teacherPrivate', 'geminiConfig'), { key: k, updatedAt: serverTimestamp() }); setKeySync('synced'); } catch (_) { /* local only */ }
-      }, 1500);
+  // Explicit save only: the box never shows the stored key again after it is saved.
+  const saveKey = async () => {
+    const k = keyDraft.trim();
+    if (k.length < 20) { setKeyMsg('المفتاح قصير أوي. انسخه كامل من AI Studio (بيبدأ بـ AIza).'); return; }
+    setKeySaving(true); setKeyMsg('');
+    setKey(k);
+    try { localStorage.setItem(KEY_STORAGE, k); } catch (_) { /* ignore */ }
+    if (auth.currentUser) {
+      try { await setDoc(doc(db, 'teacherPrivate', 'geminiConfig'), { key: k, updatedAt: serverTimestamp() }); setKeySync('synced'); } catch (_) { /* local only */ }
     }
+    setKeySaving(false); setKeyDraft(''); setKeyEditing(false); setKeySaved(true);
   };
 
   const onFiles = async (e) => {
@@ -401,8 +406,22 @@ export default function AIExamImport({ onImport, mode: addMode = 'manual', onMod
           <details style={{ fontSize: '0.8rem' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 700 }}>🔑 مفتاح Gemini المجاني (يرفع الدقة جدا، خصوصا للصور)</summary>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-              <input data-testid="ai-import-key" type="password" className="input-control" style={{ direction: 'ltr' }} value={key} onChange={e => saveKey(e.target.value)} placeholder="AIza..." autoComplete="off" />
-              {keySync === 'synced' && <div data-testid="ai-import-key-synced" style={{ fontSize: '0.78rem', color: '#15803d', fontWeight: 700 }}>✅ المفتاح محفوظ على حساب المدرس (مقفول عليه فقط)</div>}
+              {keySaved && !keyEditing ? (
+                <>
+                  <div data-testid="ai-import-key-saved" style={{ fontSize: '0.82rem', color: '#15803d', fontWeight: 700 }}>✅ المفتاح محفوظ{keySync === 'synced' ? ' على حساب المدرس (مقفول عليه فقط)' : ' على الجهاز ده'}. مش هيظهر تاني حفاظا عليه.</div>
+                  <button type="button" data-testid="ai-import-key-replace" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => { setKeyEditing(true); setKeyDraft(''); setKeyMsg(''); }}>🔁 تغيير المفتاح</button>
+                </>
+              ) : (
+                <>
+                  <input data-testid="ai-import-key" type="password" className="input-control" style={{ direction: 'ltr' }} value={keyDraft} onChange={e => setKeyDraft(e.target.value)} placeholder="AIza..." autoComplete="off" />
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" data-testid="ai-import-key-save" className="btn btn-primary btn-sm" disabled={keySaving || keyDraft.trim().length < 20} onClick={saveKey}>{keySaving ? 'جاري الحفظ...' : '💾 حفظ المفتاح'}</button>
+                    {keySaved && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setKeyEditing(false); setKeyDraft(''); setKeyMsg(''); }}>إلغاء</button>}
+                  </div>
+                  {keyMsg && <div data-testid="ai-import-key-msg" style={{ fontSize: '0.78rem', color: '#dc2626', fontWeight: 700 }}>{keyMsg}</div>}
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>بعد الحفظ الخانة بتختفي والمفتاح مش بيظهر تاني.</div>
+                </>
+              )}
               <span style={{ color: 'var(--text-muted)' }}>
                 من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a> (مجاني من غير كارت). بيتحفظ على جهازك، ولو داخل بحساب جوجل بتاع المدرس بيتحفظ كمان على حسابك وبيظهر تلقائي على أي جهاز تاني. من غير مفتاح: بيشتغل بمحلل داخل المتصفح (من غير ذكاء اصطناعي) للامتحانات المرقمة العادية، والصور بتتقرا بقارئ داخل المتصفح (أقل دقة، راجع كويس).
               </span>
